@@ -122,3 +122,12 @@ test('Stripe webhook verifies signing and deduplicates paid orders', { timeout: 
 });
 
 
+test('staging shows the store with checkout disabled', { timeout: 12000 }, async t => {
+  const request = await start(t, 'staging');
+  const store = await (await request('/api/store')).json();
+  assert.equal(store.mode, 'staging');
+  assert.equal(store.canCheckout, false);
+  assert.deepEqual(store.product.images, []);
+  const order = await request('/api/checkout', { method: 'POST', body: { attempt: randomUUID(), quantity: 1 } });
+  assert.equal(order.status, 409);
+});
