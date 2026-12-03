@@ -6,6 +6,10 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health
+    disk:
+      name: driveway-orders
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: STORE_MODE
         value: staging
@@ -13,5 +17,7 @@ services:
         value: 0.0.0.0
       - key: NODE_VERSION
         value: 24.16.0
+      - key: DATABASE_PATH
+        value: /var/data/driveway.sqlite
       - key: SHIPPING_CENTS
         value: '0'
