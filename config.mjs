@@ -6,7 +6,7 @@ const mode = env.STORE_MODE || 'preview';
 if (!['preview', 'staging', 'test', 'live'].includes(mode)) throw new Error('Invalid STORE_MODE');
 const live = mode === 'live';
 const port = Number(env.PORT || 4173);
-const publicUrl = new URL(env.PUBLIC_URL || `http://127.0.0.1:${port}`);
+const publicUrl = new URL(env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`);
 if (!['http:', 'https:'].includes(publicUrl.protocol) || publicUrl.href !== publicUrl.origin + '/') {
   throw new Error('PUBLIC_URL must be an HTTP(S) origin without a path');
 }
@@ -68,8 +68,3 @@ export const config = {
     shipDays, shipping, returnDays,
   },
 };
-
-
-
-
-

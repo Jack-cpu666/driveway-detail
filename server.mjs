@@ -55,7 +55,7 @@ const loginLimit = limiter(8, 15 * 60 * 1000);
 const cookieOptions = { httpOnly: true, secure: secureCookie, sameSite: 'strict', path: '/' };
 const orderId = () => randomBytes(10).toString('hex');
 
-if (live) app.set('trust proxy', 1);
+if (live || (mode === 'staging' && process.env.RENDER_EXTERNAL_URL)) app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({
   strictTransportSecurity: live ? undefined : false,
@@ -298,7 +298,3 @@ app.use((error, request, response, next) => {
 });
 
 app.listen(config.port, config.host, () => console.log(`Driveway Detail ${mode} running at ${publicUrl.origin}`));
-
-
-
-

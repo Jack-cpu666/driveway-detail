@@ -4,13 +4,14 @@ import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import Stripe from 'stripe';
 
 const admin = { email: 'admin@example.test', password: 'Local integration test only' };
 const fakeWebhookSecret = 'whsec_integration_fixture';
 const stripe = new Stripe('sk_test_fixture');
 
-async function start(t, mode) {
+async function start(t, mode, environment = {}) {
   const probe = createServer();
   probe.listen(0, '127.0.0.1');
   await once(probe, 'listening');
@@ -22,6 +23,7 @@ async function start(t, mode) {
       ...process.env, STORE_MODE: mode, HOST: '127.0.0.1', PORT: String(port), PUBLIC_URL: origin,
       ADMIN_EMAIL: admin.email, ADMIN_PASSWORD: admin.password, DATABASE_PATH: ':memory:',
       STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: fakeWebhookSecret, PRODUCT_PRICE_CENTS: '2999',
+      ...environment,
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -130,4 +132,25 @@ test('staging shows the store with checkout disabled', { timeout: 12000 }, async
   assert.deepEqual(store.product.images, []);
   const order = await request('/api/checkout', { method: 'POST', body: { attempt: randomUUID(), quantity: 1 } });
   assert.equal(order.status, 409);
+});
+
+test('a new production store refuses checkout until an admin opens it', { timeout: 12000 }, async t => {
+  const image = 'fixture-' + randomUUID() + '.png';
+  mkdirSync('public/product', { recursive: true });
+  writeFileSync('public/product/' + image, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR7sAAAAASUVORK5CYII=', 'base64'));
+  t.after(() => rmSync('public/product/' + image, { force: true }));
+  const domain = 'https://driveway-detail.example.test';
+  const request = await start(t, 'live', {
+    PUBLIC_URL: domain, PRODUCT_IMAGES: image, PRODUCT_SKU: 'KIT-001',
+    PRODUCT_CONTENTS: '25-piece detailing kit', STRIPE_SECRET_KEY: 'rk_live_fixture',
+    SUPPORT_EMAIL: 'support@example.test', MERCHANT_NAME: 'Fixture merchant', MERCHANT_ADDRESS: 'Fixture address',
+    SHIP_WITHIN_BUSINESS_DAYS: '3', SHIPPING_CENTS: '699', RETURN_WINDOW_DAYS: '30',
+  });
+  const state = await (await request('/api/store')).json();
+  assert.equal(state.mode, 'live');
+  assert.equal(state.canCheckout, false);
+  const result = await request('/api/checkout', {
+    method: 'POST', headers: { origin: domain }, body: { attempt: randomUUID(), quantity: 1 },
+  });
+  assert.equal(result.status, 409);
 });

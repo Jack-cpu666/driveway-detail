@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: driveway-detail
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: STORE_MODE
+        value: staging
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_VERSION
+        value: 24.16.0
+
