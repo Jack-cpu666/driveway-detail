@@ -100,11 +100,11 @@ renderCart();
 try {
   store = await api('/api/store');
   startVisit();
-  const { product, mode, canCheckout } = store;
+  const { product, mode, canCheckout, inStock } = store;
   element('price').textContent = money(product.price);
   element('purchase-note').textContent = canCheckout
     ? (mode === 'live' ? `Ships within ${product.shipDays} business days to U.S. addresses` : 'Preview checkout. No payment required.')
-    : (mode === 'staging' ? 'Online ordering opens soon.' : 'Checkout is temporarily paused');
+    : (mode === 'staging' ? 'Online ordering opens soon.' : (!inStock ? 'Sold out' : 'Checkout is temporarily paused'));
   element('add-cart').disabled = false;
   checkout.disabled = !canCheckout;
   checkout.textContent = !canCheckout ? 'Ordering unavailable' : mode === 'live' ? 'Checkout' : mode === 'test' ? 'Stripe test checkout' : 'Place demo order';

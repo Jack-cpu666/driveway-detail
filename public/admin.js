@@ -7,6 +7,7 @@ const detail = element('order-dialog');
 const detailForm = element('detail-form');
 const filterForm = element('filters');
 const marginForm = element('margin-form');
+const stockForm = element('inventory-form');
 const statuses = ['paid', 'processing', 'shipped', 'delivered'];
 const label = status => status[0].toUpperCase() + status.slice(1);
 let page = 1;
@@ -37,6 +38,13 @@ function renderOrders(result) {
   element('checkout-state').textContent = open ? 'Checkout accepting orders' : 'Checkout paused';
   element('toggle-checkout').hidden = result.mode === 'staging';
   element('toggle-checkout').textContent = open ? 'Pause checkout' : 'Resume checkout';
+  element('inventory-panel').hidden = !result.inventory;
+  if (result.inventory) {
+    const { remaining, held, available } = result.inventory;
+    element('inventory-summary').textContent = available + ' available · ' + held + ' held in checkout';
+    stockForm.elements.remaining.value = remaining;
+    stockForm.elements.remaining.min = held;
+  }
   element('empty').hidden = Boolean(result.orders.length);
   const pages = Math.max(1, Math.ceil(result.count / 25));
   element('pagination').textContent = `Page ${page} of ${pages}`;
@@ -96,6 +104,23 @@ async function refreshAnalytics() {
 }
 
 element('analytics-days').addEventListener('change', refreshAnalytics);
+
+stockForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const result = element('inventory-result');
+  const button = stockForm.querySelector('button');
+  button.disabled = true;
+  result.textContent = '';
+  try {
+    await api('/api/admin/inventory', 'PUT', { remaining: stockForm.elements.remaining.valueAsNumber });
+    await refresh();
+    result.textContent = 'Inventory updated.';
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 marginForm.addEventListener('submit', event => {
   event.preventDefault();

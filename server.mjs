@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import Stripe from 'stripe';
 import { createAnalytics } from './analytics.mjs';
+import { createInventory } from './inventory.mjs';
 import { config } from './config.mjs';
 
 const { product, mode, live, publicUrl, stripeKey, webhookSecret } = config;
@@ -38,6 +39,7 @@ db.exec(`
 `);
 
 const analytics = createAnalytics(db, mode);
+const inventory = live ? createInventory(db) : null;
 const checkoutOpen = () => {
   if (mode === 'staging') return false;
   const setting = db.prepare('SELECT value FROM settings WHERE key = ?').get(mode + ':checkout');
@@ -83,6 +85,9 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '
   if (event.livemode !== live) return response.status(400).json({ error: 'Wrong Stripe environment.' });
   const session = event.data.object;
   const meta = session.metadata;
+  if (inventory && event.type === 'checkout.session.expired' && meta?.store === 'driveway-detail' && meta.attempt) {
+    inventory.expire(meta.attempt, session.id);
+  }
   if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type) &&
       session.payment_status === 'paid' && meta?.store === 'driveway-detail') {
     const quantity = Number(meta.quantity);
@@ -97,9 +102,14 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '
       return response.status(422).json({ error: 'Missing fulfillment information.' });
     }
 
-    insertOrder.run(orderId(), session.id, mode, quantity, session.amount_total, meta.sku,
+    const recordOrder = () => insertOrder.run(orderId(), session.id, mode, quantity, session.amount_total, meta.sku,
       session.customer_details.email, shipping.name || '', JSON.stringify(shipping.address),
       typeof session.payment_intent === 'string' ? session.payment_intent : '');
+    if (inventory) {
+      if (!meta.attempt || !inventory.complete(meta.attempt, session.id, quantity, recordOrder)) {
+        return response.status(409).json({ error: 'Paid order is missing its inventory reservation.' });
+      }
+    } else recordOrder();
     analytics.track(meta.visit, 'purchase');
   }
   response.sendStatus(204);
@@ -116,7 +126,8 @@ app.use('/api', (request, response, next) => {
 
 app.get('/health', (_request, response) => response.json({ ok: true }));
 app.get('/api/store', (_request, response) => response.json({
-  product, mode, canCheckout: checkoutOpen(),
+  product, mode, canCheckout: checkoutOpen() && (!inventory || inventory.summary().available > 0),
+  inStock: !inventory || inventory.summary().available > 0,
   supportEmail: config.supportEmail, merchant: config.merchant, address: config.address,
 }));
 
@@ -144,10 +155,15 @@ app.post('/api/checkout', checkoutLimit, async (request, response) => {
     return response.json({ url: `/confirmation?ref=${providerId}` });
   }
 
+  const hold = inventory?.reserve(attempt, quantity);
+  if (inventory && !hold) return response.status(409).json({ error: 'Not enough kits are available, or this checkout has expired.' });
+  if (hold?.session_url) return response.json({ url: hold.session_url });
+
   try {
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       payment_method_types: ['card'],
+      ...(hold ? { expires_at: hold.expires } : {}),
       success_url: publicUrl.origin + '/confirmation?ref={CHECKOUT_SESSION_ID}',
       cancel_url: publicUrl.origin + '/?cart=open',
       shipping_address_collection: { allowed_countries: ['US'] },
@@ -167,13 +183,15 @@ app.post('/api/checkout', checkoutLimit, async (request, response) => {
         quantity,
       }],
       metadata: {
-        store: 'driveway-detail', visit, sku: product.sku || 'TEST-KIT',
+        store: 'driveway-detail', attempt, visit, sku: product.sku || 'TEST-KIT',
         quantity: String(quantity), unitPrice: String(product.price),
       },
     }, { idempotencyKey: `checkout-${attempt}-${quantity}` });
     analytics.track(visit, 'checkout');
+    inventory?.link(attempt, session.id, session.url);
     response.json({ url: session.url });
   } catch (error) {
+    if (hold?.fresh && ['StripeAuthenticationError', 'StripePermissionError'].includes(error.type)) inventory.releaseFailed(attempt);
     console.error('Stripe session creation failed', error.type);
     response.status(502).json({ error: 'Checkout is temporarily unavailable. Please try again.' });
   }
@@ -243,7 +261,7 @@ app.get('/api/admin/orders', (request, response) => {
     FROM orders WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT 25 OFFSET ?`).all(...params, (page - 1) * 25);
   const stats = db.prepare(`SELECT count(*) AS count, coalesce(sum(total), 0) AS gross,
     count(CASE WHEN status IN ('paid', 'processing') THEN 1 END) AS open FROM orders WHERE mode = ?`).get(mode);
-  response.json({ orders, count, stats, page, mode, canCheckout: checkoutOpen(), unitPrice: product.price, shipping: product.shipping });
+  response.json({ orders, count, stats, page, mode, canCheckout: checkoutOpen(), unitPrice: product.price, shipping: product.shipping, inventory: inventory?.summary() ?? null });
 });
 
 app.get('/api/admin/orders/:id', (request, response) => {
@@ -274,9 +292,20 @@ app.patch('/api/admin/orders/:id', (request, response) => {
   response.sendStatus(204);
 });
 
+app.put('/api/admin/inventory', (request, response) => {
+  if (!inventory) return response.status(409).json({ error: 'Inventory is managed in live mode.' });
+  if (!inventory.setStock(request.body?.remaining)) {
+    return response.status(400).json({ error: 'Enter a whole stock count at least as large as the units already held.' });
+  }
+  response.json(inventory.summary());
+});
+
 app.put('/api/admin/checkout', (request, response) => {
   if (mode === 'staging') return response.status(409).json({ error: 'Checkout stays closed in staging.' });
   if (typeof request.body?.open !== 'boolean') return response.status(400).json({ error: 'Invalid checkout setting.' });
+  if (request.body.open && inventory && inventory.summary().available === 0) {
+    return response.status(409).json({ error: 'Set available inventory before opening checkout.' });
+  }
   db.prepare('INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(mode + ':checkout', request.body.open ? 'open' : 'paused');
   response.sendStatus(204);

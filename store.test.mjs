@@ -6,6 +6,8 @@ import { createServer } from 'node:net';
 import { test } from 'node:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import Stripe from 'stripe';
+import { DatabaseSync } from 'node:sqlite';
+import { createInventory } from './inventory.mjs';
 
 const admin = { email: 'admin@example.test', password: 'Local integration test only' };
 const fakeWebhookSecret = 'whsec_integration_fixture';
@@ -155,4 +157,31 @@ test('a new production store refuses checkout until an admin opens it', { timeou
     method: 'POST', headers: { origin: domain }, body: { attempt: randomUUID(), quantity: 1 },
   });
   assert.equal(result.status, 409);
+});
+
+test('inventory holds prevent overselling and duplicate payment deductions', () => {
+  const db = new DatabaseSync(':memory:');
+  const inventory = createInventory(db);
+  assert.equal(inventory.reserve('empty', 1), null);
+  assert.equal(inventory.setStock(4), true);
+  assert.ok(inventory.reserve('first', 3, 1000));
+  assert.ok(inventory.reserve('first', 3, 1001));
+  assert.equal(inventory.reserve('second', 2, 1001), null);
+  assert.equal(inventory.setStock(2), false);
+  inventory.link('first', 'session1', 'https://example.test/checkout');
+  assert.equal(inventory.reserve('first', 3, 1301)?.session_url, 'https://example.test/checkout');
+  inventory.expire('first', 'other-session');
+  assert.equal(inventory.summary().held, 3);
+  inventory.expire('first', 'session1');
+  assert.equal(inventory.summary().held, 0);
+  assert.equal(inventory.reserve('first', 3, 1302), null);
+  assert.ok(inventory.reserve('second', 2, 1302));
+  let orders = 0;
+  assert.equal(inventory.complete('second', 'session2', 2, () => { orders += 1; }), true);
+  assert.equal(inventory.complete('second', 'session2', 2, () => { orders += 1; }), true);
+  assert.equal(orders, 1);
+  assert.deepEqual(inventory.summary(), { remaining: 2, held: 0, available: 2 });
+  inventory.expire('second', 'session2');
+  assert.deepEqual(inventory.summary(), { remaining: 2, held: 0, available: 2 });
+  db.close();
 });

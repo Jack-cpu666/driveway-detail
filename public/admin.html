@@ -27,6 +27,16 @@
         <div class="panel">Gross order total <strong id="stat-gross"></strong></div>
       </div>
       <div class="panel bar"><div><strong id="checkout-state"></strong><p class="muted">Pausing blocks new checkout sessions.</p></div><button class="secondary" type="button" id="toggle-checkout"></button></div>
+      <section class="panel" id="inventory-panel" aria-labelledby="inventory-title" hidden>
+        <h2 id="inventory-title">Kit inventory</h2>
+        <p id="inventory-summary"></p>
+        <form id="inventory-form" class="filters">
+          <label>Unsold kits, including checkout holds <input name="remaining" type="number" min="0" max="100000" step="1" required></label>
+          <button type="submit" class="secondary">Update inventory</button>
+        </form>
+        <p class="muted">Exclude kits already sold, even if you haven’t shipped them yet.</p>
+        <p id="inventory-result" role="status"></p>
+      </section>
       <section class="panel" aria-labelledby="analytics-title">
         <div class="bar">
           <h2 id="analytics-title">Store analytics</h2>
