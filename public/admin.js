@@ -6,6 +6,7 @@ const loadError = element('load-error');
 const detail = element('order-dialog');
 const detailForm = element('detail-form');
 const filterForm = element('filters');
+const marginForm = element('margin-form');
 const statuses = ['paid', 'processing', 'shipped', 'delivered'];
 const label = status => status[0].toUpperCase() + status.slice(1);
 let page = 1;
@@ -22,6 +23,10 @@ function showSignin() {
 }
 function renderOrders(result) {
   open = result.canCheckout;
+  if (!marginForm.elements.price.value) {
+    marginForm.elements.price.value = (result.unitPrice / 100).toFixed(2);
+    marginForm.elements.shippingCharged.value = (result.shipping / 100).toFixed(2);
+  }
   page = result.page;
   signin.hidden = true;
   dashboard.hidden = false;
@@ -91,6 +96,23 @@ async function refreshAnalytics() {
 }
 
 element('analytics-days').addEventListener('change', refreshAnalytics);
+
+marginForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const values = new FormData(marginForm);
+  const cents = field => Math.round(Number(values.get(field)) * 100);
+  const revenue = cents('price') + cents('shippingCharged');
+  const contribution = revenue - cents('kit') - cents('fulfillment') - cents('fees');
+  const result = element('margin-result');
+  if (contribution <= 0) {
+    result.textContent = 'Contribution before ads is ' + money(contribution) + '. This order has no room for paid acquisition at the entered costs.';
+  } else {
+    const breakEvenRoas = (revenue / contribution).toFixed(2);
+    result.textContent = 'Break-even ad cost per order: ' + money(contribution) +
+      '. Break-even return on ad spend: ' + breakEvenRoas + '×, including shipping collected.';
+  }
+  result.hidden = false;
+});
 
 async function run(work, target = loadError) {
   target.textContent = '';
@@ -162,6 +184,3 @@ detailForm.addEventListener('submit', async event => {
   button.disabled = false;
 });
 await run(refresh);
-
-
-

@@ -243,7 +243,7 @@ app.get('/api/admin/orders', (request, response) => {
     FROM orders WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT 25 OFFSET ?`).all(...params, (page - 1) * 25);
   const stats = db.prepare(`SELECT count(*) AS count, coalesce(sum(total), 0) AS gross,
     count(CASE WHEN status IN ('paid', 'processing') THEN 1 END) AS open FROM orders WHERE mode = ?`).get(mode);
-  response.json({ orders, count, stats, page, mode, canCheckout: checkoutOpen() });
+  response.json({ orders, count, stats, page, mode, canCheckout: checkoutOpen(), unitPrice: product.price, shipping: product.shipping });
 });
 
 app.get('/api/admin/orders/:id', (request, response) => {

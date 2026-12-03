@@ -36,6 +36,19 @@
         <p id="analytics-funnel" role="status"></p>
         <div class="table-wrap"><table><thead><tr><th>Source</th><th>Campaign</th><th>Visits</th><th>Checkouts</th><th>Purchases</th></tr></thead><tbody id="campaign-rows"></tbody></table></div>
       </section>
+      <section class="panel" aria-labelledby="margin-title">
+        <h2 id="margin-title">Ad break-even calculator</h2>
+        <p class="muted">Enter what you expect to pay or receive for a single-kit order. This is an estimate, separate from reported sales.</p>
+        <form id="margin-form" class="filters">
+          <label>Selling price <input name="price" type="number" min="0" max="10000" step="0.01" required></label>
+          <label>Shipping charged <input name="shippingCharged" type="number" min="0" max="1000" step="0.01" value="0" required></label>
+          <label>Landed kit cost <input name="kit" type="number" min="0" max="10000" step="0.01" placeholder="0.00" required></label>
+          <label>Postage and packaging <input name="fulfillment" type="number" min="0" max="1000" step="0.01" placeholder="0.00" required></label>
+          <label>Payment fees and return allowance <input name="fees" type="number" min="0" max="1000" step="0.01" placeholder="0.00" required></label>
+          <button type="submit" class="secondary">Calculate</button>
+        </form>
+        <p id="margin-result" role="status" hidden></p>
+      </section>
       <form id="filters" class="filters">
         <label>Search orders <input name="q" type="search" maxlength="100" placeholder="Order number, name, or email"></label>
         <label>Status <select name="status"><option value="">All statuses</option><option value="paid">Paid</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option></select></label>
@@ -59,5 +72,3 @@
   </dialog>
 </body>
 </html>
-
-
