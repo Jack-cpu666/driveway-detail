@@ -11,7 +11,7 @@ The local preview shows the exact gray MateAuto 25-piece kit, [Walmart item 1629
 ## Stripe test and live setup
 
 - Set STORE_MODE to test and use a dedicated test key, webhook signing secret, and database. Stripe CLI can forward checkout.session.completed and checkout.session.async_payment_succeeded to /api/stripe/webhook. Validate a test card checkout end to end.
-- Configure a new webhook endpoint for this store and enable Stripe payment receipts in the appropriate account. Use Stripe Dashboard to issue refunds, and reconcile them separately from the site’s gross order totals. A checkout pause stops new sessions, while existing Stripe sessions can finish.
+- Configure a new webhook endpoint for this store and enable Stripe payment receipts in the appropriate account. Use Stripe Dashboard to issue refunds, and reconcile them separately from the site’s gross order totals. The first live deployment starts with checkout paused. Open checkout in the admin only after stock and payments are verified. A checkout pause stops new sessions, while existing Stripe sessions can finish.
 - Fulfillment is manual from your own stock. Confirm your on-hand quantity before opening checkout, pack each paid order, buy a shipping label, and record the carrier and tracking in the admin panel. Send the tracking to the customer. Pause checkout before inventory runs out. The admin does not purchase labels or issue Stripe refunds.
 - Supply your legal merchant identity, support address, product SKU, confirmed box contents, authorized product photos, final unit price, shipping charge, dispatch window, and return window. Review the policies for your actual operation. Confirm your tax settings and configure Stripe Tax where applicable.
 - On Render, use a Node web service with npm ci and npm start, set HOST=0.0.0.0, set PUBLIC_URL to the deployed HTTPS origin, and mount a persistent disk. Point DATABASE_PATH inside that mount. Run a single service instance with scheduled disk/database backups. Use /health for the health check.
@@ -23,3 +23,4 @@ The local preview shows the exact gray MateAuto 25-piece kit, [Walmart item 1629
 ## Render staging
 
 To deploy the store before taking payments, configure a separate Render Node web service using a connected Git repository. Set STORE_MODE=staging, PUBLIC_URL to the assigned HTTPS origin, and HOST=0.0.0.0. Use npm ci for build, npm start to run, and /health as the health path. Staging checkout is disabled by the server. Approved product images go in public/product. Switch to live only after adding Stripe credentials, verified product and merchant settings, and persistent order storage.
+

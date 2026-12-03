@@ -38,7 +38,11 @@ db.exec(`
 `);
 
 const analytics = createAnalytics(db, mode);
-const checkoutOpen = () => mode !== 'staging' && db.prepare("SELECT value FROM settings WHERE key = ?").get(mode + ':checkout')?.value !== 'paused';
+const checkoutOpen = () => {
+  if (mode === 'staging') return false;
+  const setting = db.prepare('SELECT value FROM settings WHERE key = ?').get(mode + ':checkout');
+  return setting ? setting.value === 'open' : !live;
+};
 const tokenHash = value => createHash('sha256').update(value).digest('hex');
 const makeToken = () => randomBytes(32).toString('hex');
 const limiter = (limit, windowMs) => rateLimit({
@@ -271,6 +275,7 @@ app.patch('/api/admin/orders/:id', (request, response) => {
 });
 
 app.put('/api/admin/checkout', (request, response) => {
+  if (mode === 'staging') return response.status(409).json({ error: 'Checkout stays closed in staging.' });
   if (typeof request.body?.open !== 'boolean') return response.status(400).json({ error: 'Invalid checkout setting.' });
   db.prepare('INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(mode + ':checkout', request.body.open ? 'open' : 'paused');
@@ -293,6 +298,7 @@ app.use((error, request, response, next) => {
 });
 
 app.listen(config.port, config.host, () => console.log(`Driveway Detail ${mode} running at ${publicUrl.origin}`));
+
 
 
 

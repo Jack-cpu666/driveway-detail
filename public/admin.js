@@ -30,6 +30,7 @@ function renderOrders(result) {
   element('stat-open').textContent = result.stats.open;
   element('stat-gross').textContent = money(result.stats.gross);
   element('checkout-state').textContent = open ? 'Checkout accepting orders' : 'Checkout paused';
+  element('toggle-checkout').hidden = result.mode === 'staging';
   element('toggle-checkout').textContent = open ? 'Pause checkout' : 'Resume checkout';
   element('empty').hidden = Boolean(result.orders.length);
   const pages = Math.max(1, Math.ceil(result.count / 25));
@@ -161,5 +162,6 @@ detailForm.addEventListener('submit', async event => {
   button.disabled = false;
 });
 await run(refresh);
+
 
 
