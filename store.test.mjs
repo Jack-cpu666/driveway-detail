@@ -8,6 +8,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import Stripe from 'stripe';
 import { DatabaseSync } from 'node:sqlite';
 import { createInventory } from './inventory.mjs';
+import { hasDatabaseMount } from './render-storage.mjs';
+import { resolve } from 'node:path';
 
 const admin = { email: 'admin@example.test', password: 'Local integration test only' };
 const fakeWebhookSecret = 'whsec_integration_fixture';
@@ -184,4 +186,16 @@ test('inventory holds prevent overselling and duplicate payment deductions', () 
   inventory.expire('second', 'session2');
   assert.deepEqual(inventory.summary(), { remaining: 2, held: 0, available: 2 });
   db.close();
+});
+
+test('Render live storage requires an actual mount containing the order database', () => {
+  const mount = resolve('/var/data');
+  const database = resolve('/var/data/driveway.sqlite');
+  const ephemeral = resolve('/app/data/driveway.sqlite');
+  const sibling = resolve('/var/data-other/driveway.sqlite');
+  const mountInfo = '7 1 259:0 / ' + mount + ' rw,relatime - ext4 /dev/disk rw';
+  assert.equal(hasDatabaseMount(database, mount, mountInfo), true);
+  assert.equal(hasDatabaseMount(database, mount, ''), false);
+  assert.equal(hasDatabaseMount(ephemeral, mount, mountInfo), false);
+  assert.equal(hasDatabaseMount(sibling, mount, mountInfo), false);
 });

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { assertRenderStorage } from './render-storage.mjs';
 
 const env = process.env;
 const mode = env.STORE_MODE || 'preview';
@@ -54,6 +55,8 @@ if (live && (
   !emailPattern.test(supportEmail) || !emailPattern.test(adminEmail) || adminPassword.length < 16 ||
   publicUrl.protocol !== 'https:' || !env.DATABASE_PATH
 )) throw new Error('Live checkout requires confirmed catalog, merchant, support, admin, HTTPS, and durable storage settings');
+
+if (live && env.RENDER_EXTERNAL_URL) assertRenderStorage(env.DATABASE_PATH, env.PERSISTENT_DISK_MOUNT || '/var/data');
 
 export const config = {
   mode, live, port, publicUrl, host: env.HOST || (['staging', 'live'].includes(mode) ? '0.0.0.0' : '127.0.0.1'),
