@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A 25-piece car detailing kit for cleaning the cabin, wheels, and trim at home.">
+  <meta name="theme-color" content="#f7f6f2">
+  <title>MateAuto 25-Piece Car Detailing Kit | Driveway Detail</title>
+  <link rel="stylesheet" href="/store.css">
+  <script src="/store.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap nav">
+      <a class="brand" href="/">Driveway Detail<span aria-hidden="true">.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#kit" aria-current="page">The kit</a>
+        <a href="#guide">Care guide</a>
+        <a href="/policies#contact">Support</a>
+      </nav>
+      <button class="cart-toggle" id="view-cart" type="button">Cart <span id="cart-count">0</span></button>
+    </div>
+  </header>
+  <main id="main">
+    <div class="wrap product-page" id="kit">
+      <div class="gallery" aria-label="Product gallery">
+        <button class="photo-stage" id="enlarge-image" type="button" aria-label="Enlarge product photo" disabled>
+          <img id="hero-image" alt="" hidden fetchpriority="high">
+          <span id="photo-placeholder">Product photos coming soon</span>
+          <span class="zoom-label" id="zoom-label" hidden>Enlarge <span aria-hidden="true">＋</span></span>
+        </button>
+        <div class="gallery-bottom">
+          <div class="thumbs" id="thumbs" role="group" aria-label="Choose product photo"></div>
+        </div>
+      </div>
+      <section class="product-info" aria-labelledby="product-title">
+        <h1 id="product-title">MateAuto 25-Piece Car Detailing Kit</h1>
+        <p class="lead">The gray MateAuto kit pairs an extendable wash mop with brushes for vents, wheels, and tires.</p>
+        <p class="price" id="price" aria-live="polite"></p>
+        <div class="buy">
+          <div class="buy-controls">
+            <label class="visually-hidden" for="add-quantity">Number of kits to add</label>
+            <select id="add-quantity"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+            <button class="button" id="add-cart" type="button" disabled>Add to cart</button>
+          </div>
+          <p class="purchase-note" id="purchase-note" aria-live="polite">Loading kit details…</p>
+        </div>
+        <div class="product-specs">
+          <details open><summary>In the box</summary><p id="contents-note">Loading product details…</p><ul id="contents" hidden></ul></details>
+          <details><summary>Shipping and returns</summary><p id="shipping-faq">See our <a href="/policies#shipping">shipping and returns policy</a> for details.</p></details>
+        </div>
+      </section>
+    </div>
+    <section class="guide" id="guide">
+      <div class="wrap guide-grid">
+        <div><h2>Detailing at home</h2><p>Start with clean tools, and use a separate brush or cloth for each surface.</p></div>
+        <dl class="care-list">
+          <div><dt>Vents and seams</dt><dd>Use a soft brush to work loose dust out of vents, cupholders, and trim.</dd></div>
+          <div><dt>Wheels and tires</dt><dd>Let wheels cool first. Keep any tool that touches brake dust away from the paint.</dd></div>
+          <div><dt>Paint and trim</dt><dd>Follow your vehicle’s care instructions. Test a tool on a small, hidden area first.</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap footer-grid">
+      <a class="brand" href="/">Driveway Detail<span aria-hidden="true">.</span></a>
+      <nav aria-label="Store policies"><a href="/policies#shipping">Shipping</a><a href="/policies#returns">Returns</a><a href="/policies#privacy">Privacy</a><a href="/policies#terms">Terms</a><a href="/policies#contact">Contact</a></nav>
+    </div>
+  </footer>
+  <dialog id="cart" class="drawer" aria-labelledby="cart-title">
+    <div class="drawer-header"><h2 id="cart-title">Your cart</h2><button class="icon-button" id="close-cart" type="button" aria-label="Close cart">×</button></div>
+    <p id="cart-empty">Your cart is empty.</p>
+    <div id="cart-items" hidden>
+      <div class="cart-line"><img id="cart-image" alt="" hidden><div><h3>MateAuto 25-Piece Car Detailing Kit</h3><p id="unit-price"></p>
+        <div class="quantity"><button id="less" type="button" aria-label="Decrease quantity">−</button><output id="quantity" aria-live="polite"></output><button id="more" type="button" aria-label="Increase quantity">+</button></div>
+        <button class="text-button" id="remove" type="button">Remove</button>
+      </div></div>
+      <div class="subtotal"><span>Subtotal</span><strong id="subtotal"></strong></div>
+      <p class="muted" id="checkout-note"></p>
+      <button class="button checkout" id="checkout" type="button"></button>
+    </div>
+    <p id="cart-error" role="status" class="error"></p>
+  </dialog>
+  <dialog id="photo-dialog" class="photo-dialog" aria-label="Enlarged product photo">
+    <div class="photo-dialog-bar"><button id="close-photo" class="icon-button" type="button" aria-label="Close photo">×</button></div>
+    <img id="large-photo" alt="">
+  </dialog>
+</body>
+</html>
+
+

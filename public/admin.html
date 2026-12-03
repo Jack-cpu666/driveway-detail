@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Orders | Driveway Detail</title>
+  <link rel="stylesheet" href="/store.css"><script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap nav"><a class="brand" href="/">Driveway Detail<span aria-hidden="true">.</span></a><a href="/">View storefront</a></div></header>
+  <main class="shell">
+    <section id="signin" class="panel login" hidden>
+      <h1>Admin sign-in</h1>
+      <form class="fields" id="login">
+        <label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+        <button class="button">Sign in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+    <p class="error" role="status" id="load-error"></p>
+    <section id="dashboard" hidden>
+      <div class="bar"><div><p class="eyebrow" id="mode-label"></p><h1>Orders</h1></div><button class="secondary" type="button" id="logout">Sign out</button></div>
+      <div class="stats">
+        <div class="panel">Orders <strong id="stat-count"></strong></div>
+        <div class="panel">Awaiting shipment <strong id="stat-open"></strong></div>
+        <div class="panel">Gross order total <strong id="stat-gross"></strong></div>
+      </div>
+      <div class="panel bar"><div><strong id="checkout-state"></strong><p class="muted">Pausing blocks new checkout sessions.</p></div><button class="secondary" type="button" id="toggle-checkout"></button></div>
+      <section class="panel" aria-labelledby="analytics-title">
+        <div class="bar">
+          <h2 id="analytics-title">Store analytics</h2>
+          <label>Period <select id="analytics-days"><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
+        </div>
+        <p class="muted">Counts are per tracked browser visit. Purchase uses confirmed checkout records.</p>
+        <p id="analytics-funnel" role="status"></p>
+        <div class="table-wrap"><table><thead><tr><th>Source</th><th>Campaign</th><th>Visits</th><th>Checkouts</th><th>Purchases</th></tr></thead><tbody id="campaign-rows"></tbody></table></div>
+      </section>
+      <form id="filters" class="filters">
+        <label>Search orders <input name="q" type="search" maxlength="100" placeholder="Order number, name, or email"></label>
+        <label>Status <select name="status"><option value="">All statuses</option><option value="paid">Paid</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option></select></label>
+        <button class="secondary">Apply filters</button>
+      </form>
+      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Quantity</th><th>Total</th></tr></thead><tbody id="orders"></tbody></table></div>
+      <p id="empty" class="muted" hidden>No orders match.</p>
+      <div class="pagination"><button class="secondary" type="button" id="previous">Previous</button><span id="pagination" class="muted"></span><button class="secondary" type="button" id="next">Next</button></div>
+    </section>
+  </main>
+  <dialog class="order-dialog" id="order-dialog" aria-labelledby="detail-title">
+    <div class="drawer-header"><h2 id="detail-title">Order details</h2><button class="icon-button" type="button" id="close-detail" aria-label="Close order details">×</button></div>
+    <p id="detail-amount"></p><address id="detail-address"></address><p id="detail-payment" class="muted"></p>
+    <form id="detail-form" class="fields">
+      <label>Fulfillment status <select name="status"></select></label>
+      <label>Carrier <input name="carrier" maxlength="60"></label>
+      <label>Tracking number <input name="tracking" maxlength="100"></label>
+      <button class="button">Save fulfillment</button>
+      <p id="detail-message" class="error" role="status"></p>
+    </form>
+  </dialog>
+</body>
+</html>
+
+

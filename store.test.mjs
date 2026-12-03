@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
+import { test } from 'node:test';
+import Stripe from 'stripe';
+
+const admin = { email: 'admin@example.test', password: 'Local integration test only' };
+const fakeWebhookSecret = 'whsec_integration_fixture';
+const stripe = new Stripe('sk_test_fixture');
+
+async function start(t, mode) {
+  const probe = createServer();
+  probe.listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const server = spawn(process.execPath, ['server.mjs'], {
+    env: {
+      ...process.env, STORE_MODE: mode, HOST: '127.0.0.1', PORT: String(port), PUBLIC_URL: origin,
+      ADMIN_EMAIL: admin.email, ADMIN_PASSWORD: admin.password, DATABASE_PATH: ':memory:',
+      STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: fakeWebhookSecret, PRODUCT_PRICE_CENTS: '2999',
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
+  });
+  const ready = await Promise.race([
+    once(server.stdout, 'data').then(() => true),
+    once(server, 'exit').then(() => false),
+  ]);
+  assert.ok(ready, 'server started');
+
+  let cookie;
+  return async (path, { method = 'GET', body, headers, signed } = {}) => {
+    const response = await fetch(origin + path, {
+      method,
+      headers: {
+        origin, 'content-type': 'application/json',
+        ...(cookie ? { cookie } : {}),
+        ...(signed ? { 'stripe-signature': stripe.webhooks.generateTestHeaderString({ payload: body, secret: fakeWebhookSecret }) } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const session = response.headers.get('set-cookie');
+    if (session) cookie = session.split(';')[0];
+    return response;
+  };
+}
+
+test('demo checkout and admin fulfillment', { timeout: 12000 }, async t => {
+  const request = await start(t, 'preview');
+  assert.equal((await request('/api/admin/orders')).status, 401);
+  assert.equal((await request('/api/login', { method: 'POST', body: admin })).status, 204);
+  const visit = randomUUID();
+  await request('/api/analytics', { method: 'POST', body: { step: 'view', visit, source: 'facebook', campaign: 'detail_vent_demo' } });
+  await request('/api/analytics', { method: 'POST', body: { step: 'cart', visit } });
+  await request('/api/analytics', { method: 'POST', body: { step: 'cart', visit } });
+  const cart = { quantity: 2, attempt: randomUUID(), visit };
+  assert.equal((await request('/api/checkout', { method: 'POST', body: cart, headers: { origin: 'http://other.example' } })).status, 403);
+  assert.equal((await request('/api/checkout', { method: 'POST', body: { ...cart, quantity: 6 } })).status, 400);
+  const checkout = await (await request('/api/checkout', { method: 'POST', body: { ...cart, price: 1 } })).json();
+  await request('/api/checkout', { method: 'POST', body: cart });
+  const status = await (await request('/api/checkout/status', {
+    method: 'POST', body: { ref: checkout.url.split('ref=')[1] },
+  })).json();
+  assert.equal(status.confirmed, true);
+  const orders = await (await request('/api/admin/orders')).json();
+  assert.equal(orders.count, 1);
+  assert.equal(orders.stats.gross, 5998);
+  const analytics = await (await request('/api/admin/analytics?days=7')).json();
+  assert.deepEqual(analytics.steps, { view: 1, cart: 1, checkout: 1, purchase: 1 });
+  assert.deepEqual(analytics.campaigns, [{ source: 'facebook', campaign: 'detail_vent_demo', visits: 1, checkouts: 1, purchases: 1 }]);
+  const path = `/api/admin/orders/${status.order}`;
+  assert.equal((await request(path, { method: 'PATCH', body: { status: 'shipped', carrier: '', tracking: '' } })).status, 400);
+  assert.equal((await request(path, { method: 'PATCH', body: { status: 'shipped', carrier: 'USPS', tracking: 'TEST-ORDER' } })).status, 204);
+  const details = await (await request(path)).json();
+  assert.equal(details.status, 'shipped');
+  assert.equal(details.tracking, 'TEST-ORDER');
+  assert.equal((await request('/api/admin/checkout', { method: 'PUT', body: { open: false } })).status, 204);
+  assert.equal((await request('/api/checkout', { method: 'POST', body: { ...cart, attempt: randomUUID() } })).status, 409);
+  assert.equal((await request('/api/admin/logout', { method: 'POST', body: {} })).status, 204);
+  assert.equal((await request(path)).status, 401);
+});
+
+test('Stripe webhook verifies signing and deduplicates paid orders', { timeout: 12000 }, async t => {
+  const request = await start(t, 'test');
+  const path = '/api/stripe/webhook';
+  const event = {
+    id: 'evt_fixture', type: 'checkout.session.completed', livemode: false,
+    data: { object: {
+      id: 'cs_test_fixture', payment_status: 'paid', currency: 'usd',
+      amount_subtotal: 2999, amount_total: 3499, payment_intent: 'pi_fixture',
+      metadata: { store: 'driveway-detail', quantity: '1', unitPrice: '2999', sku: 'TEST-001' },
+      customer_details: { email: 'buyer@example.test' },
+      collected_information: { shipping_details: { name: 'Fixture Buyer', address: { country: 'US' } } },
+    }},
+  };
+  const send = (fixture, signed = true) => request(path, {
+    method: 'POST', body: JSON.stringify(fixture), signed,
+  });
+  assert.equal((await send(event, false)).status, 400);
+  const unpaid = structuredClone(event);
+  unpaid.data.object.payment_status = 'unpaid';
+  assert.equal((await send(unpaid)).status, 204);
+  assert.equal((await request('/api/login', { method: 'POST', body: admin })).status, 204);
+  assert.equal((await (await request('/api/admin/orders')).json()).count, 0);
+  assert.equal((await send(event)).status, 204);
+  assert.equal((await send(event)).status, 204);
+  const result = await (await request('/api/admin/orders')).json();
+  assert.equal(result.count, 1);
+  assert.equal(result.stats.gross, 3499);
+  assert.equal(result.orders[0].email, 'buyer@example.test');
+});
+
+
