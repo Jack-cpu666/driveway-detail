@@ -129,7 +129,9 @@ test('staging shows the store with checkout disabled', { timeout: 12000 }, async
   const store = await (await request('/api/store')).json();
   assert.equal(store.mode, 'staging');
   assert.equal(store.canCheckout, false);
-  assert.deepEqual(store.product.images, []);
+  assert.deepEqual(store.product.images, Array.from({ length: 9 }, (_, index) => '/product/mateauto-' + (index + 1) + '.jpg'));
+  const photos = await Promise.all(store.product.images.map(path => request(path)));
+  assert.ok(photos.every(photo => photo.ok && photo.headers.get('content-type') === 'image/jpeg'));
   const order = await request('/api/checkout', { method: 'POST', body: { attempt: randomUUID(), quantity: 1 } });
   assert.equal(order.status, 409);
 });

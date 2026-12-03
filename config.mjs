@@ -17,7 +17,9 @@ function integer(name, fallback, min, max) {
   return value;
 }
 
-const imageFiles = (env.PRODUCT_IMAGES || '').split(',').map(file => file.trim()).filter(Boolean);
+const listingImages = Array.from({ length: 9 }, (_, index) => 'mateauto-' + (index + 1) + '.jpg');
+const stageImages = mode === 'staging' ? listingImages.filter(file => existsSync(resolve('public/product', file))) : [];
+const imageFiles = (env.PRODUCT_IMAGES || stageImages.join(',')).split(',').map(file => file.trim()).filter(Boolean);
 if (imageFiles.some(file => !/^[a-z\d_-]+\.(jpg|jpeg|png|webp|avif)$/i.test(file) || !existsSync(resolve('public/product', file)))) {
   throw new Error('PRODUCT_IMAGES must name existing images in public/product');
 }

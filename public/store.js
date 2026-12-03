@@ -105,10 +105,10 @@ try {
   element('purchase-note').textContent = canCheckout
     ? (mode === 'live' ? `Ships within ${product.shipDays} business days to U.S. addresses` : 'Preview checkout. No payment required.')
     : (mode === 'staging' ? 'Online ordering opens soon.' : 'Checkout is temporarily paused');
-  element('add-cart').disabled = !canCheckout;
+  element('add-cart').disabled = false;
   checkout.disabled = !canCheckout;
-  checkout.textContent = mode === 'live' ? 'Checkout' : mode === 'test' ? 'Stripe test checkout' : 'Place demo order';
-  element('checkout-note').textContent = mode === 'live' ? 'Shipping charges and applicable tax shown at checkout.' : (mode === 'test' ? 'Use Stripe test payment details.' : 'No card or shipping address needed.');
+  checkout.textContent = !canCheckout ? 'Ordering unavailable' : mode === 'live' ? 'Checkout' : mode === 'test' ? 'Stripe test checkout' : 'Place demo order';
+  element('checkout-note').textContent = !canCheckout ? 'Items will stay in your cart on this device.' : mode === 'live' ? 'Shipping charges and applicable tax shown at checkout.' : (mode === 'test' ? 'Use Stripe test payment details.' : 'No card or shipping address needed.');
   loadGallery(product.images, product.referenceImages);
   if (product.contents.length) {
     for (const text of product.contents) {
@@ -126,8 +126,3 @@ try {
 } catch (error) {
   element('purchase-note').textContent = error.message;
 }
-
-
-
-
-
